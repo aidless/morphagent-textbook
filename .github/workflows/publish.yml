@@ -27,4 +27,4 @@ jobs:
           fi
       - name: Publish (trusted publishing)
         if: ${{ github.event_name == 'release' && hashFiles('pyproject.toml', 'setup.py', 'setup.cfg') != '' }}
-        uses: pypa/gh-action-pypi-publish@2442bad8f54b06a326f3030ef5e6a7a674118557 # release/v1
+        uses: pypa/gh-action-pypi-publish@291acab77c1c711c0667da4695ad2f428dcf00f3 # release/v1
