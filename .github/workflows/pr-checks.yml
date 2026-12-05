@@ -1,20 +1,41 @@
 name: PR Checks
+# ci-hardening v2 —— 由 scripts/ci_hardening.py 生成，改动请改模板
 on:
   pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.11"
-      - name: Syntax check (compileall)
-        run: python -m compileall -q . || true
-      - name: Tests if present
+
+      # 语法错就是红。旧模板在这一步把失败吞掉（shell 或运算真值），等于语法检查从不生效。
+      - name: Syntax check (compileall, blocking)
+        run: python -m compileall -q .
+
+      # 依赖装不上只告警（环境问题，不是仓库缺陷），但测试本身不许跳过。
+      - name: Install pytest and project requirements
         run: |
-          if [ -f requirements.txt ]; then pip install -q -r requirements.txt || true; fi
-          if command -v pytest >/dev/null 2>&1; then pytest -q; else echo "no pytest"; fi
+          python -m pip install -q --upgrade pip pytest
+          if [ -f requirements.txt ]; then
+            python -m pip install -q -r requirements.txt || echo "WARN: requirements install failed (environment, not repo correctness)"
+          fi
+
+      # 绿必须意味着至少一条断言真的跑过；收集数为 0 时 pytest 自身会 rc=5 判红。
+      # PYTHONPATH 带上仓库根与 src/：src 布局的仓库不装包也能 import 自己的模块（实测
+      # 只这一项就让 privateuse1-lab / gpgpu-kernel-lab / agent_compose 从红转绿）。
+      - name: Tests (must collect at least one)
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/src
+        run: python -m pytest -q --maxfail=1
